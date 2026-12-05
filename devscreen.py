@@ -12,7 +12,7 @@ stops and just freezes. Import this and the badge shows what is going on instead
                                                  # error and traceback, LEDs red, re-raised
     ds.run_file("/test.py")                      # a whole script as a task, print() shown too
 
-Each task leaves a record in /devscreen/last.json and /devscreen/history.txt, which the
+Each task leaves a record in /devscreen_records/last.json and history.txt, which the
 Dev Screen app shows once the badge's system is back. Redraws are throttled
 (MIN_MS), so it is cheap inside loops. Off the badge, or if drawing fails, it does
 nothing and never raises.
@@ -29,7 +29,8 @@ except ImportError:
 MIN_MS = 200                 # least time between ordinary redraws
 TAIL = 4                     # log lines on screen
 KEEP = 40                    # log lines kept for the record
-DIR = "/devscreen"
+DIR = "/devscreen_records"   # not /devscreen: MicroPython would import a folder of
+                             # that name in place of devscreen.py
 HISTORY = 20                 # runs kept in history.txt
 
 COLOURS = {

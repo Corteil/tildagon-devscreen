@@ -1,0 +1,84 @@
+#!/bin/bash
+# One helper for working on Tildagon badges from a computer (mpremote underneath).
+#
+#   badge NAME wait                       wait until the badge answers
+#   badge NAME cp FILE[:REMOTE] ...       copy files (default: same name in the badge root)
+#   badge NAME exec "python code"         run a line or two
+#   badge NAME run SCRIPT [HELPER ...]    copy the helpers to the badge root, forget old
+#                                         copies of them in memory, run SCRIPT through Dev
+#                                         Screen (the badge shows what is running, its
+#                                         print() output and how it ended; no frozen screen)
+#   badge NAME reset                      restart the badge
+#   badge list                            the names known
+#
+# NAME: a name from ~/.config/tildagon/badges (lines "name /dev/serial/by-id/..."), or a
+# serial port. Every command first waits for the badge; if it doesn't answer, the USB
+# device is reset (BADGE_USB, default 16d0:120e: a Tildagon; needs usbreset and sudo)
+# and it tries again, for up to BADGE_WAIT seconds (default 60).
+set -o pipefail
+CONF=${BADGE_CONF:-$HOME/.config/tildagon/badges}
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+USB=${BADGE_USB:-16d0:120e}
+WAIT=${BADGE_WAIT:-60}
+
+usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+
+port_of() {
+    if [ -e "$1" ]; then echo "$1"; return; fi
+    [ -f "$CONF" ] && awk -v n="$1" '$1 == n { print $2 }' "$CONF" | head -1
+}
+
+[ "$1" = list ] && { [ -f "$CONF" ] && cat "$CONF" || echo "no $CONF"; exit 0; }
+[ $# -ge 2 ] || usage
+NAME=$1; CMD=$2; shift 2
+PORT=$(port_of "$NAME")
+[ -n "$PORT" ] || { echo "badge: unknown badge '$NAME' (see badge list)"; exit 1; }
+
+mp() { mpremote connect "$PORT" resume "$@"; }
+
+wait_badge() {
+    local end=$((SECONDS + WAIT))
+    while [ $SECONDS -lt $end ]; do
+        [ -e "$PORT" ] && timeout 15 mpremote connect "$PORT" resume exec "print(1)" >/dev/null 2>&1 && return 0
+        sudo -n usbreset "$USB" >/dev/null 2>&1
+        sleep 4
+    done
+    echo "badge: $NAME does not answer"; return 1
+}
+
+copy() {        # copy FILE[:REMOTE]
+    local src=${1%%:*} dst=${1#*:}
+    [ "$dst" = "$1" ] && dst=/$(basename "$src")
+    [ -f "$src" ] || { echo "badge: no file $src"; return 1; }
+    timeout 600 mpremote connect "$PORT" resume fs cp -f "$src" ":$dst" >/dev/null || { echo "badge: copy of $src failed"; return 1; }
+    echo "copied $src -> $dst"
+}
+
+case "$CMD" in
+    wait)  wait_badge && echo "$NAME answers" ;;
+    cp)    wait_badge || exit 1
+           for f in "$@"; do copy "$f" || exit 1; done ;;
+    exec)  wait_badge || exit 1
+           timeout "${BADGE_TIMEOUT:-120}" mpremote connect "$PORT" resume exec "$1" ;;
+    run)   [ -f "$1" ] || usage
+           SCRIPT=$1; shift
+           wait_badge || exit 1
+           mp fs cp "$HERE/devscreen.py" :/devscreen.py >/dev/null 2>&1 || true   # "Up to date" exits 1
+           MODS="'devscreen'"
+           for f in "$@"; do
+               copy "$f" >/dev/null || exit 1
+               m=$(basename "${f#*:}"); m=${m%.py}
+               MODS="$MODS, '$m'"
+           done
+           N=$(basename "$SCRIPT")
+           copy "$SCRIPT:/devrun_$N" >/dev/null || exit 1
+           timeout "${BADGE_TIMEOUT:-600}" mpremote connect "$PORT" resume exec "import sys
+for m in ($MODS,):
+    sys.modules.pop(m, None)
+import devscreen
+devscreen.run_file('/devrun_$N')" ;;
+    reset) wait_badge || exit 1
+           timeout 15 mpremote connect "$PORT" resume exec "import machine; machine.reset()" >/dev/null 2>&1
+           echo "$NAME restarting" ;;
+    *)     usage ;;
+esac

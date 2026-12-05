@@ -32,11 +32,36 @@ its print() output on the badge screen as well as here.
 
 Try it: `tools/devrun.sh PORT examples/demo.py`.
 
+### `tools/badge`: the everyday helper
+
+Name your badges once in `~/.config/tildagon/badges`, one per line:
+
+```
+dev   /dev/serial/by-id/usb-Electromagnetic_Field_TiLDAGON_xxxxxxxxxxxx0000-if00
+stock /dev/serial/by-id/usb-Electromagnetic_Field_TiLDAGON_yyyyyyyyyyyy0000-if00
+```
+
+then (link it into your PATH, e.g. `ln -s $PWD/tools/badge ~/.local/bin/badge`):
+
+```
+badge dev run my_test.py helper.py lib.py   # helpers copied, old copies forgotten, script
+                                            # run with Dev Screen showing it on the badge
+badge dev cp app.py:/apps/myapp/app.py      # copy files
+badge dev exec "import os; print(os.listdir())"
+badge dev wait                              # until it answers
+badge dev reset
+badge list
+```
+
+Each command waits for the badge first. If it doesn't answer, the USB device is reset
+(`usbreset 16d0:120e` through `sudo -n`, so allow that without a password, or it just
+keeps waiting) and it tries again, for up to `BADGE_WAIT` seconds (60).
+
 ## The app
 
 Copy the folder (`app.py`, `devscreen.py`, `tildagon.toml`, `metadata.json`) to
 `/apps/devscreen/`. LEFT/RIGHT: Last run / History; UP/DOWN scroll; CONFIRM on History
-clears it; CANCEL exits. Records live in `/devscreen/last.json` and `history.txt`.
+clears it; CANCEL exits. Records live in `/devscreen_records/last.json` and `history.txt`.
 
 ## Test
 
