@@ -92,7 +92,8 @@ class DevScreenApp(app.App):
                 ctx.rgb(*devscreen.COLOURS.get(level, devscreen.GREY))
                 ctx.font_size = 12
                 ctx.text_align = ctx.LEFT
-                ctx.move_to(-96, -62 + 17 * i).text(row[:30])
+                y = -62 + 17 * i
+                ctx.move_to(-96, y).text(devscreen.fit(row, y, 12, -96, "l"))
 
     def text(self, ctx, s, x, y, size):
         ctx.font_size = size

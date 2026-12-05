@@ -49,6 +49,19 @@ _state = {
 }
 
 
+def fit(s, y, size, x=0, align="c"):
+    """Shorten s so it stays inside the round screen at height y (radius 120, 4 px spare).
+    Text width is about 0.55 x font size a character."""
+    s = str(s)
+    h = abs(y) + size * 0.5
+    if h >= 116:
+        return ""
+    half = (116 * 116 - h * h) ** 0.5
+    width = 2 * half if align == "c" else half - x
+    room = int(width / (size * 0.55))
+    return s if len(s) <= room else s[:max(room - 2, 1)] + ".."
+
+
 # --- public ---
 
 def status(title, *lines, level=None, force=False):
@@ -248,30 +261,26 @@ def render(ctx, st, elapsed=""):
     ctx.text_align = ctx.CENTER
     ctx.text_baseline = ctx.MIDDLE
     ctx.font_size = 20
-    ctx.rgb(0, 0, 0).move_to(0, -88).text(str(st.get("title", ""))[:18])
+    ctx.rgb(0, 0, 0).move_to(0, -88).text(fit(st.get("title", ""), -88, 20))
     if elapsed:
         ctx.font_size = 13
         ctx.move_to(0, -68).text(elapsed)
     ctx.font_size = 16
     y = -50
     for i, line in enumerate(st.get("lines", [])[:3]):
-        ctx.rgb(*(colour if i == 0 else WHITE)).move_to(0, y).text(str(line)[:24])
+        ctx.rgb(*(colour if i == 0 else WHITE)).move_to(0, y).text(fit(line, y, 16))
         y += 20
     if st.get("frac") is not None:
         frac = max(0.0, min(1.0, st["frac"]))
         ctx.rgb(*DIM).rectangle(-85, 2, 170, 10).fill()
         ctx.rgb(*colour).rectangle(-85, 2, 170 * frac, 10).fill()
         ctx.font_size = 12
-        ctx.rgb(*GREY).move_to(0, 22).text(("%s %d%%" % (st.get("label", ""), int(frac * 100))).strip()[:28])
+        ctx.rgb(*GREY).move_to(0, 22).text(fit(("%s %d%%" % (st.get("label", ""), int(frac * 100))).strip(), 22, 12))
     # Log tail, centred and kept inside the round screen: the lower the line, the
     # narrower the screen, so the fewer characters it gets.
     ctx.font_size = 12
     tail = st.get("log", [])[-TAIL:]
     y = 36
     for line in tail:
-        room = int(2 * (116 * 116 - (y + 7) * (y + 7)) ** 0.5 / 6.5)
-        line = str(line)
-        if len(line) > room:
-            line = line[:room - 2] + ".."
-        ctx.rgb(*GREY).move_to(0, y).text(line)
+        ctx.rgb(*GREY).move_to(0, y).text(fit(line, y, 12))
         y += 15
