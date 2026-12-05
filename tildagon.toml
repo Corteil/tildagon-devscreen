@@ -8,6 +8,6 @@ class = "DevScreenApp"
 [metadata]
 author = "Corteil"
 license = "MIT"
-url = ""
+url = "https://github.com/Corteil/tildagon-devscreen"
 description = "Shows what scripts run from a computer are doing (devscreen.py: status, progress, log, errors on the screen and LEDs) and the last run and history afterwards."
 version = "1"
