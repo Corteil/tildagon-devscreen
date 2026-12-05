@@ -30,6 +30,8 @@ tools/devrun.sh /dev/serial/by-id/usb-...-if00 my_test.py
 copies `devscreen.py` and the script to the badge and runs the script as a task, with
 its print() output on the badge screen as well as here.
 
+Try it: `tools/devrun.sh PORT examples/demo.py`.
+
 ## The app
 
 Copy the folder (`app.py`, `devscreen.py`, `tildagon.toml`, `metadata.json`) to
