@@ -1,0 +1,7 @@
+{
+    "name": "Dev Screen",
+    "category": "Apps",
+    "author": "Corteil",
+    "description": "Shows what scripts run from a computer are doing (devscreen.py) and the last run and history afterwards.",
+    "version": "1"
+}
