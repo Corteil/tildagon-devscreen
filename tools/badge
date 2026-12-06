@@ -17,7 +17,7 @@
 # and it tries again, for up to BADGE_WAIT seconds (default 60).
 set -o pipefail
 CONF=${BADGE_CONF:-$HOME/.config/tildagon/badges}
-HERE=$(cd "$(dirname "$0")/.." && pwd)
+HERE=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)   # the repo, also when run through a link
 USB=${BADGE_USB:-16d0:120e}
 WAIT=${BADGE_WAIT:-60}
 
@@ -49,8 +49,8 @@ wait_badge() {
 copy() {        # copy FILE[:REMOTE]
     local src=${1%%:*} dst=${1#*:}
     [ "$dst" = "$1" ] && dst=/$(basename "$src")
-    [ -f "$src" ] || { echo "badge: no file $src"; return 1; }
-    timeout 600 mpremote connect "$PORT" resume fs cp -f "$src" ":$dst" >/dev/null || { echo "badge: copy of $src failed"; return 1; }
+    [ -f "$src" ] || { echo "badge: no file $src" >&2; return 1; }
+    timeout 600 mpremote connect "$PORT" resume fs cp -f "$src" ":$dst" >/dev/null || { echo "badge: copy of $src failed" >&2; return 1; }
     echo "copied $src -> $dst"
 }
 
@@ -63,7 +63,7 @@ case "$CMD" in
     run)   [ -f "$1" ] || usage
            SCRIPT=$1; shift
            wait_badge || exit 1
-           mp fs cp "$HERE/devscreen.py" :/devscreen.py >/dev/null 2>&1 || true   # "Up to date" exits 1
+           copy "$HERE/devscreen.py" >/dev/null || exit 1
            MODS="'devscreen'"
            for f in "$@"; do
                copy "$f" >/dev/null || exit 1
