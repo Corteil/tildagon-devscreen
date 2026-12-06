@@ -12,13 +12,13 @@
 #   badge list                            the names known
 #
 # NAME: a name from ~/.config/tildagon/badges (lines "name /dev/serial/by-id/..."), or a
-# serial port. Every command first waits for the badge; if it doesn't answer, the USB
-# device is reset (BADGE_USB, default 16d0:120e: a Tildagon; needs usbreset and sudo)
+# serial port. Every command first waits for the badge; if it doesn't answer, its own USB
+# device (found from its port) is reset (needs usbreset and sudo)
 # and it tries again, for up to BADGE_WAIT seconds (default 60).
 set -o pipefail
 CONF=${BADGE_CONF:-$HOME/.config/tildagon/badges}
 HERE=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)   # the repo, also when run through a link
-USB=${BADGE_USB:-16d0:120e}
+
 WAIT=${BADGE_WAIT:-60}
 
 usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
@@ -36,11 +36,21 @@ PORT=$(port_of "$NAME")
 
 mp() { mpremote connect "$PORT" resume "$@"; }
 
+usb_dev() {     # BBB/DDD (usbreset's form) of the USB device behind $PORT (empty if it's gone)
+    local d
+    d=$(udevadm info -q path -n "$PORT" 2>/dev/null) || return
+    d=/sys${d%%/tty/*}; d=${d%/*}      # .../4-1.1:1.0/tty/ttyACM0 -> .../4-1.1
+    [ -f "$d/busnum" ] && printf '%03d/%03d\n' "$(cat "$d/busnum")" "$(cat "$d/devnum")"
+}
+
 wait_badge() {
-    local end=$((SECONDS + WAIT))
+    local end=$((SECONDS + WAIT)) dev
     while [ $SECONDS -lt $end ]; do
         [ -e "$PORT" ] && timeout 15 mpremote connect "$PORT" resume exec "print(1)" >/dev/null 2>&1 && return 0
-        sudo -n usbreset "$USB" >/dev/null 2>&1
+        # reset only this badge's own USB device: a VID:PID would hit whichever badge
+        # comes first when two are plugged in
+        dev=$(usb_dev)
+        [ -n "$dev" ] && sudo -n usbreset "$dev" >/dev/null 2>&1
         sleep 4
     done
     echo "badge: $NAME does not answer"; return 1
